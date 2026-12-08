@@ -32,6 +32,7 @@ const els = {
   gestureMeter: $("gesture-meter"),
   gestureDock: $("gesture-dock"),
   trail: $("trail-canvas"),
+  scene: $("scene-canvas"),
   fullscreen: $("fullscreen-btn"),
   memoryBtn: $("memory-btn"),
   memoryPanel: $("memory-panel"),
@@ -328,8 +329,7 @@ async function loadHandModel() {
   } catch (err) {
     console.error("手势模型加载失败", err);
     modelOk = false;
-    setStatus("手势模型加载失败 · 请刷新重试或使用漫游模式", "error");
-    showToast("手势模型加载失败，请刷新页面重试", 4500);
+    setStatus("手势模型加载失败 · 开启后进入漫游模式", "error");
   } finally {
     modelResolve?.(modelOk);
   }
@@ -926,7 +926,7 @@ function openViewer(rec) {
   if (viewerState.open && viewerState.id === rec.id) return;
   closeViewer(true);
 
-  els.viewerImage.src = rec.src;
+  els.viewerImage.src = rec.fullSrc || rec.src;
   els.viewerTitle.textContent = rec.caption || "圣诞回忆";
   els.viewerDesc.textContent = "有些光，只想与你一起收藏。";
   els.viewer.classList.add("is-open");
@@ -972,6 +972,27 @@ function closeViewer(silent = false) {
 // 手动关闭入口（键盘/无障碍），展示后也会自动关闭
 els.viewerClose.addEventListener("click", () => closeViewer());
 els.viewer.querySelector(".photo-viewer__backdrop").addEventListener("click", () => closeViewer());
+
+let photoPointerDown = null;
+els.scene.addEventListener("pointerdown", (e) => {
+  photoPointerDown = { id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+els.scene.addEventListener("pointercancel", () => { photoPointerDown = null; });
+els.scene.addEventListener("pointerup", (e) => {
+  if (!photoPointerDown || photoPointerDown.id !== e.pointerId) return;
+  const moved = Math.hypot(e.clientX - photoPointerDown.x, e.clientY - photoPointerDown.y);
+  photoPointerDown = null;
+  if (moved > 8 || viewerState.open) return;
+  const hit = getScreenPhotos()
+    .map((photo) => ({ ...photo, distance: Math.hypot(photo.x - e.clientX, photo.y - e.clientY) }))
+    .filter((photo) => photo.distance <= 52)
+    .sort((a, b) => a.distance - b.distance)[0];
+  if (!hit) return;
+  const rec = photos.find((photo) => photo.id === hit.id);
+  if (!rec) return;
+  pulsePhoto(rec.id);
+  openViewer(rec);
+});
 
 /* ============================================================
    八、回忆面板（照片墙）
@@ -1078,15 +1099,14 @@ els.textAdd.addEventListener("click", () => {
    ============================================================ */
 function hideIntro() { els.intro.classList.add("is-leaving"); }
 
-// 自动把项目根目录里的图片挂到树上（服务器 /api/photos 扫描）。
-// 只加载一次；用 url 去重，避免和用户通过面板上传的同名图重复。
+// 自动加载构建时生成的照片清单，缩略图上树，放大时使用原图。
 let localPhotosLoaded = false;
 async function loadLocalPhotos() {
   if (localPhotosLoaded) return;
   localPhotosLoaded = true;
   try {
-    const res = await fetch("./api/photos");
-    if (!res.ok) return;
+    const res = await fetch("./photos/manifest.json");
+    if (!res.ok) throw new Error(`照片清单加载失败：HTTP ${res.status}`);
     const data = await res.json();
     const list = Array.isArray(data.photos) ? data.photos : [];
     if (!list.length) return;
@@ -1095,13 +1115,14 @@ async function loadLocalPhotos() {
     for (const item of list) {
       if (!item.url || existing.has(item.url)) continue;
       const caption = item.name || `回忆 ${String(added + 1).padStart(2, "0")}`;
-      addPhoto(item.url, caption);
+      addPhoto(item.url, caption, item.fullUrl);
       existing.add(item.url);
       added++;
     }
     if (added) setTimeout(() => showToast(`已把 ${added} 张照片挂上树 ✦`, 2600), 500);
   } catch (e) {
-    console.warn("本地照片加载失败", e);
+    console.warn("照片加载失败", e);
+    showToast("照片暂时未能加载，请刷新重试", 3600);
   }
 }
 
@@ -1130,7 +1151,8 @@ if (els.welcomeClose) els.welcomeClose.addEventListener("click", dismissWelcome)
 function enterExperience(withCamera) {
   hideIntro();
   bootScene();
-  loadLocalPhotos();          // 根目录图片自动上树（无需手动删默认图/上传）
+  loadLocalPhotos();          // 静态清单中的照片自动上树
+  root.classList.add("is-entered");
   root.classList.toggle("is-live", withCamera);
   els.cameraPanel.classList.toggle("is-visible", withCamera);
   els.cameraPanel.classList.toggle("is-collapsed", !withCamera);
@@ -1139,40 +1161,53 @@ function enterExperience(withCamera) {
 }
 
 async function startCamera() {
-  if (stream) { enterExperience(true); startLoop(); return; }
-
-  // 模型未就绪时先等待，而不是静默无响应
-  if (!handLandmarker) {
-    els.startLabel.textContent = "模型加载中…";
-    setStatus("手势模型加载中，请稍候…");
-    const ok = await modelReady;
-    if (!ok || !handLandmarker) {
-      els.startLabel.textContent = "开启摄像头";
-      showToast("手势模型加载失败，请刷新页面重试", 4500);
-      return;
-    }
-  }
-
+  els.startCamera.disabled = true;
   els.startLabel.textContent = "正在开启…";
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
-      audio: false,
-    });
-    els.webcam.srcObject = stream;
-    await els.webcam.play();
-    els.overlay.width = els.webcam.videoWidth || 1280;
-    els.overlay.height = els.webcam.videoHeight || 720;
-    els.webcam.classList.add("is-playing");
-    lastVideoTime = -1;
-    enterExperience(true);
-    startLoop();
-    showToast("摄像头已开启 · 试试握拳与张开 ✦", 3600);
-  } catch (e) {
-    console.error(e);
-    showToast("摄像头开启失败：" + (e.message || e.name), 4200);
+    if (stream) {
+      enterExperience(true);
+      startLoop();
+      return;
+    }
+
+    if (!handLandmarker) {
+      els.startLabel.textContent = "模型加载中…";
+      setStatus("手势模型加载中，请稍候…");
+      const ok = await modelReady;
+      if (!ok || !handLandmarker) {
+        enterExperience(false);
+        showToast("手势识别不可用 · 已进入鼠标与触摸漫游", 4200);
+        return;
+      }
+    }
+
+    els.startLabel.textContent = "正在开启…";
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      });
+      els.webcam.srcObject = stream;
+      await els.webcam.play();
+      els.overlay.width = els.webcam.videoWidth || 1280;
+      els.overlay.height = els.webcam.videoHeight || 720;
+      els.webcam.classList.add("is-playing");
+      lastVideoTime = -1;
+      enterExperience(true);
+      startLoop();
+      showToast("摄像头已开启 · 试试握拳与张开 ✦", 3600);
+    } catch (e) {
+      console.warn("摄像头不可用，进入漫游模式", e);
+      stream?.getTracks().forEach((track) => track.stop());
+      stream = null;
+      els.webcam.srcObject = null;
+      enterExperience(false);
+      showToast("已进入漫游模式 · 可拖拽旋转、缩放与触摸控制", 4200);
+    }
+  } finally {
+    els.startCamera.disabled = false;
+    els.startLabel.textContent = "开启";
   }
-  els.startLabel.textContent = "开启摄像头";
 }
 
 els.startCamera.addEventListener("click", startCamera);

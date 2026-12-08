@@ -35,7 +35,7 @@ export const gesture = {
   mlPrediction: null,   // 完整预测 {label, confidence, margin, scores}
 };
 
-/** 照片数据：每张 {id, src, caption, ...运行态由 main.js 填充} */
+/** 照片数据：每张 {id, src, fullSrc, caption, ...运行态由 main.js 填充} */
 export const photos = [];
 let _photoId = 0;
 export function nextPhotoId() { return ++_photoId; }

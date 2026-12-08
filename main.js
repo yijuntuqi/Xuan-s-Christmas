@@ -425,8 +425,8 @@ function createPhotoObject(rec) {
   return obj;
 }
 
-export function addPhoto(src, caption) {
-  const rec = { id: nextPhotoId(), src, caption: caption || "圣诞回忆" };
+export function addPhoto(src, caption, fullSrc) {
+  const rec = { id: nextPhotoId(), src, fullSrc: fullSrc || src, caption: caption || "圣诞回忆" };
   photos.push(rec);
   if (booted) createPhotoObject(rec);
   bus.emit("photo:added", rec);
@@ -595,7 +595,7 @@ export function bootScene() {
   buildGroundRings();
   buildTopHeart();
 
-  // 照片由 app.js 在启动时从 /api/photos 自动加载，这里不再塞默认示例图。
+  // 照片由 app.js 在启动时从静态 manifest.json 加载。
   // 若调用方已提前 addPhoto（如 localStorage 恢复），则正常创建其 3D 对象。
   photos.forEach(createPhotoObject);
 
