@@ -12,7 +12,7 @@
 
 ## 本地运行
 
-要求 Node.js 20+。
+要求 Node.js 20.9+。
 
 ```bash
 npm install
