@@ -278,7 +278,7 @@
         <p id="viewer-desc">有些光，只想与你一起收藏。</p>
       </div>
     </div>
-    <div class="photo-viewer__hint"><span></span>回忆会自己收起 · 3 秒后回到星光里<span></span></div>
+    <div class="photo-viewer__hint"><span></span><em id="viewer-hint-text">回忆会自己收起 · 3 秒后回到星光里</em><span></span></div>
     <button class="photo-viewer__close" id="viewer-close" aria-label="关闭">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
@@ -318,56 +318,50 @@
     <span>退出观赏</span>
   </button>
 
-  <!-- ============ 开场 ============ -->
+  <!-- ============ 开场：一封给 XUAN 的信 ============ -->
   <section class="intro" id="intro">
     <div class="intro__shade"></div>
-    <div class="intro__content">
-      <div class="intro__ornament">
-        <span></span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M12 2l2.2 4.5 5 .7-3.6 3.5.9 5L12 13.2 7.5 15.7l.9-5L4.8 7.2l5-.7L12 2z"/></svg>
-        <span></span>
+
+    <div class="envelope-stage" id="envelope-stage">
+      <div class="envelope-heading">
+        <div class="intro__eyebrow kicker"><span></span>A letter for XUAN<span></span></div>
+        <h1>有一封给你的<br><em>圣诞来信</em></h1>
+        <p>这一年的星光与回忆，都藏在里面</p>
       </div>
 
-      <div class="intro__eyebrow kicker"><span></span>Merry Christmas<span></span></div>
-      <h1>
-        <span class="intro__zh">圣诞快乐</span>
-        <span class="intro__en">A Christmas Wish</span>
-      </h1>
-      <p class="intro__lead">用双手，把散落的光聚成一棵树。<br>把我们的回忆，一颗一颗挂上去。</p>
+      <button class="envelope" id="envelope-open" aria-label="拆开给 XUAN 的圣诞来信">
+        <span class="envelope__back"></span>
+        <span class="envelope__letter">
+          <small>Merry Christmas</small>
+          <b>XUAN</b>
+          <i>✦</i>
+        </span>
+        <span class="envelope__flap"></span>
+        <span class="envelope__front"></span>
+        <span class="envelope__seal">X</span>
+      </button>
+      <div class="envelope__hint"><span></span>点击信封 · 拆开这封信<span></span></div>
+    </div>
 
+    <div class="letter-panel" id="letter-panel" aria-hidden="true">
+      <div class="letter-panel__eyebrow">For the one I love · XUAN</div>
+      <div class="letter-panel__star">✦</div>
+      <h2>圣诞快乐，亲爱的</h2>
+      <p class="letter-panel__message">愿这一树星光，落进你的掌心。<br>让我们把这一年的回忆，一颗一颗挂上圣诞树。</p>
       <div class="intro__actions">
         <button class="btn btn--primary" id="start-camera">
           <span class="btn__icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="M15.5 10l6-3v10l-6-3z"/></svg>
           </span>
-          <span class="btn__copy"><b id="start-camera-label">开启摄像头</b><small>用手势点亮这棵树</small></span>
+          <span class="btn__copy"><b id="start-camera-label">用手势点亮</b><small>让星光回应你的动作</small></span>
           <span class="btn__arrow">→</span>
         </button>
-        <button class="btn btn--ghost" id="start-demo">无摄像头漫游</button>
+        <button class="btn btn--ghost" id="start-demo">直接看回忆</button>
       </div>
-
       <div class="load-status" id="load-status"><i></i><span id="load-status-text">正在准备手势识别…</span></div>
-
-      <ul class="intro__legend">
-        <li><span class="legend-dot"></span>握拳 · 聚合成树</li>
-        <li><span class="legend-dot"></span>张开 · 散开缩放</li>
-        <li><span class="legend-dot"></span>旋掌 · 顺逆时针转动</li>
-        <li><span class="legend-dot"></span>OK 手势 · 星光四散，浮现心愿</li>
-      </ul>
-
-      <div class="intro__guide">
-        <span class="intro__guide-tag"> newcomers · 第一次来</span>
-        <p>进去后，右上角 <b>◉ 净屏观赏</b> 可一键收起所有提示，只留星光与照片；<b>回忆</b> 上传照片，<b>训练师</b> 可教它认得你的手势。</p>
-      </div>
-
-      <div class="privacy"><span>✦</span>左侧 <b style="color:var(--gold-bright);font-weight:400">To:</b> 题字可点右上角 ✎ 修改 · 摄像头画面仅在本机处理</div>
+      <div class="letter-panel__gesture"><b>✌️ 比耶</b><span>随机抽取一张回忆，再比耶一次换一张</span></div>
+      <div class="letter-panel__privacy">摄像头画面仅在本机处理 · 不会上传</div>
     </div>
-
-    <div class="intro__coordinates">
-      <span>25° N · 121° E</span>
-      <span>MADE WITH LOVE · FOR YOU</span>
-    </div>
-    <div class="intro__scroll"><span></span>made a wish for you<span></span></div>
   </section>
 
 </main>
