@@ -37,6 +37,7 @@ npm-debug.log*
 
 # ===== 本地工作区数据 =====
 .workbuddy/
+.worktrees/
 
 # ===== 训练数据备份（含个人手势样本，默认不提交） =====
 *xmas-gesture*.json
