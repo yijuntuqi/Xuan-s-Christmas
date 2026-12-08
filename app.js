@@ -1152,7 +1152,6 @@ function enterExperience(withCamera) {
   hideIntro();
   bootScene();
   loadLocalPhotos();          // 静态清单中的照片自动上树
-  root.classList.add("is-entered");
   root.classList.toggle("is-live", withCamera);
   els.cameraPanel.classList.toggle("is-visible", withCamera);
   els.cameraPanel.classList.toggle("is-collapsed", !withCamera);
@@ -1206,7 +1205,7 @@ async function startCamera() {
     }
   } finally {
     els.startCamera.disabled = false;
-    els.startLabel.textContent = "开启";
+    els.startLabel.textContent = "开启摄像头";
   }
 }
 

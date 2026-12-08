@@ -3083,48 +3083,7 @@ textarea:focus {
 .panel-scrim,
 .welcome-card,
 .cinema-exit,
-.trainer,
-.intro__ornament,
-.intro__eyebrow,
-.intro__en,
-.intro__lead,
-.intro__legend,
-.intro__guide,
-.intro__coordinates,
-.intro__scroll,
-.privacy,
-.load-status,
-#start-demo {
+.trainer {
   display: none !important;
-}
-
-#start-camera {
-  min-width: 156px;
-  height: 56px;
-  justify-content: center;
-}
-
-#start-camera .btn__icon,
-#start-camera .btn__copy small,
-#start-camera .btn__arrow {
-  display: none;
-}
-
-#start-camera .btn__copy {
-  align-items: center;
-}
-
-#start-camera .btn__copy b {
-  font-size: 16px;
-}
-
-.topbar,
-#dedication {
-  visibility: hidden;
-}
-
-#experience.is-entered .topbar,
-#experience.is-entered #dedication {
-  visibility: visible;
 }
 
