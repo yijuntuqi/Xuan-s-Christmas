@@ -5,8 +5,10 @@
   "license": "MIT",
   "private": false,
   "scripts": {
+    "build": "node scripts/build.mjs",
+    "prestart": "npm run build",
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "npm run build && node server.js"
   },
   "keywords": [
     "threejs",
@@ -18,6 +20,9 @@
     "shader"
   ],
   "engines": {
-    "node": ">=16"
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
   }
 }
