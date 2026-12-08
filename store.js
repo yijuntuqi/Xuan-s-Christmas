@@ -13,6 +13,7 @@ export const gesture = {
   spin: 0,              // 手掌顺逆时针旋转角速度（rad/s），驱动树体旋转
   palmAngle: null,      // 主手掌朝向角（弧度），用于计算旋转
   pinch: false,         // 拇指+食指捏合（保持散开）
+  pinchPulse: 0,        // 每次重新捏合递增，触发随机换图
   point: false,         // 仅食指伸出（指尖牵引星光）
   pointX: 0,            // 食指指尖归一化屏幕坐标（已镜像，0..1）
   pointY: 0,
@@ -28,9 +29,7 @@ export const gesture = {
   ok: false,            // 是否识别到 OK 手势
   okPulse: 0,           // 每次新触发 OK 递增，供文案层做一次性出场动画
   wishActive: false,    // 文案正在展示（含手势收回后的展示期），粒子据此保持隐去
-  victory: false,       // 比耶：随机抽取一张照片
-  victoryPulse: 0,      // 每次重新比耶递增，触发随机换图
-  mode: "idle",         // idle | fist | open | pinch | point | spin | ok | victory
+  mode: "idle",         // idle | fist | open | pinch | point | spin | ok
   // 机器学习手势识别（gesture-learn.js 每帧写入）
   mlLabel: "",          // 当前识别出的类别 key
   mlConfidence: 0,      // 置信度 0..1

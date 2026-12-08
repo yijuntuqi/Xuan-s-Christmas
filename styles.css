@@ -3353,45 +3353,6 @@ textarea:focus {
   min-width: 250px;
 }
 
-.letter-panel .btn--ghost {
-  color: #52695e;
-  border-color: rgba(53, 80, 66, 0.24);
-}
-
-.letter-panel .load-status {
-  justify-content: center;
-  color: rgba(41, 68, 56, 0.58);
-}
-
-.letter-panel__gesture {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px solid rgba(78, 98, 83, 0.16);
-  font-family: var(--serif-zh);
-  font-size: 11px;
-}
-
-.letter-panel__gesture b {
-  color: #9a6733;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.letter-panel__gesture span {
-  color: rgba(41, 68, 56, 0.68);
-}
-
-.letter-panel__privacy {
-  margin-top: 14px;
-  color: rgba(41, 68, 56, 0.42);
-  font-size: 9px;
-  letter-spacing: 0.08em;
-}
-
 .photo-viewer__hint em {
   font-style: normal;
 }
@@ -3414,7 +3375,6 @@ textarea:focus {
   .envelope__hint { margin-top: 18px; }
   .letter-panel { padding: 26px 20px 22px; }
   .letter-panel__message { font-size: 12px; }
-  .letter-panel__gesture { flex-direction: column; gap: 5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,7 +1,7 @@
 // ============================================================
 // app.js — MediaPipe 手势识别 + 全部 UI 交互
 // ============================================================
-import { bootScene, addPhoto, removePhoto, getScreenPhotos, highlightPhoto, pulsePhoto } from "./main.js";
+import { bootScene, addPhoto, removePhoto, highlightPhoto, pulsePhoto } from "./main.js";
 import { HandLandmarker, FilesetResolver } from "./vendor/mediapipe/vision_bundle.mjs";
 import { gesture, photos, bus } from "./store.js";
 import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, resetRecognition, setPreviewMode, togglePreviewMode, config as learnConfig } from "./gesture-learn.js";
@@ -17,9 +17,6 @@ const els = {
   letterPanel: $("letter-panel"),
   startCamera: $("start-camera"),
   startLabel: $("start-camera-label"),
-  startDemo: $("start-demo"),
-  loadStatus: $("load-status"),
-  loadStatusText: $("load-status-text"),
   cameraPanel: $("camera-panel"),
   cameraClose: $("camera-close"),
   cameraToggle: $("camera-toggle"),
@@ -34,7 +31,6 @@ const els = {
   gestureMeter: $("gesture-meter"),
   gestureDock: $("gesture-dock"),
   trail: $("trail-canvas"),
-  scene: $("scene-canvas"),
   fullscreen: $("fullscreen-btn"),
   memoryBtn: $("memory-btn"),
   memoryPanel: $("memory-panel"),
@@ -51,7 +47,6 @@ const els = {
   viewerImage: $("focus-image"),
   viewerTitle: $("viewer-title"),
   viewerDesc: $("viewer-desc"),
-  viewerHintText: $("viewer-hint-text"),
   viewerClose: $("viewer-close"),
   toast: $("toast"),
   toastText: $("toast-text"),
@@ -88,7 +83,6 @@ let trailCtx = els.trail.getContext("2d");
 const pinchStates = [false, false];
 const pointStates = [false, false];   // 指向迟滞状态，防止边界抖动
 const okStates = [false, false];      // OK 迟滞状态
-const victoryStates = [false, false]; // 比耶迟滞状态
 // 迟滞「宽松保持」的最长时长：超过就强制过期清零。
 // 根因：宽松保持条件让旧手势赖着不走，以前只有「手移出画面」的无手分支才清零，
 // 所以切换手势必须把手移出去。现在超时自动过期，切换无需再移手。
@@ -96,9 +90,7 @@ const HYST_HOLD_MS = 140;
 const pinchSince = [0, 0];
 const pointSince = [0, 0];
 const okSince = [0, 0];
-const victorySince = [0, 0];
 let viewerState = { open: false, id: null, anim: null, capAnim: null, closeAnim: null };
-let viewerAutoCloseTimer = null;
 
 // OK 文案展示状态
 let wishAnimating = false;
@@ -112,8 +104,8 @@ let lastPalmAngleTime = 0;
 let smoothSpin = 0;
 let okPrev = false;          // 上一帧 OK 状态，用于边沿触发
 let okCooldownUntil = 0;     // OK 触发冷却
-let victoryPrev = false;
-let victoryCooldownUntil = 0;
+let pinchPrev = false;
+let pinchCooldownUntil = 0;
 let currentLandmarks = [];  // 当前帧手部关键点，供全屏追踪可视化使用
 let leadHandIdx = 0;        // 主导手索引（做「9」手势检测用）
 let trackingVisible = true; // 全屏追踪可视化开关（V 键切换）
@@ -134,15 +126,13 @@ function resetGestureState() {
   pinchStates[0] = pinchStates[1] = false;
   pointStates[0] = pointStates[1] = false;
   okStates[0] = okStates[1] = false;
-  victoryStates[0] = victoryStates[1] = false;
   pinchSince[0] = pinchSince[1] = 0;
   pointSince[0] = pointSince[1] = 0;
   okSince[0] = okSince[1] = 0;
-  victorySince[0] = victorySince[1] = 0;
   okPrev = false;
-  victoryPrev = false;
+  pinchPrev = false;
   okCooldownUntil = 0;
-  victoryCooldownUntil = 0;
+  pinchCooldownUntil = 0;
   lastPalmAngle = null;
   lastPalmAngleTime = 0;
   smoothSpin = 0;
@@ -194,15 +184,13 @@ bus.on("ui:reset-gesture", () => {
   pinchStates[0] = pinchStates[1] = false;
   pointStates[0] = pointStates[1] = false;
   okStates[0] = okStates[1] = false;
-  victoryStates[0] = victoryStates[1] = false;
   pinchSince[0] = pinchSince[1] = 0;
   pointSince[0] = pointSince[1] = 0;
   okSince[0] = okSince[1] = 0;
-  victorySince[0] = victorySince[1] = 0;
   okPrev = false;
-  victoryPrev = false;
+  pinchPrev = false;
   okCooldownUntil = 0;
-  victoryCooldownUntil = 0;
+  pinchCooldownUntil = 0;
   lastPalmAngle = null;
   lastPalmAngleTime = 0;
   smoothSpin = 0;
@@ -312,14 +300,7 @@ window.addEventListener("resize", () => {
 /* ============================================================
    二、加载手部模型
    ============================================================ */
-function setStatus(text, kind = "") {
-  els.loadStatusText.textContent = text;
-  els.loadStatus.classList.toggle("is-ready", kind === "ready");
-  els.loadStatus.classList.toggle("is-error", kind === "error");
-}
-
 async function loadHandModel() {
-  setStatus("正在准备手势识别…");
   const opts = (delegate) => ({
     baseOptions: { modelAssetPath: "./hand_landmarker.task", delegate },
     numHands: 2,
@@ -340,11 +321,9 @@ async function loadHandModel() {
       handLandmarker = await HandLandmarker.createFromOptions(visionCpu, opts("CPU"));
     }
     modelOk = true;
-    setStatus("手势识别已就绪 · 点击开启摄像头", "ready");
   } catch (err) {
     console.error("手势模型加载失败", err);
     modelOk = false;
-    setStatus("手势模型加载失败 · 开启后进入漫游模式", "error");
   } finally {
     modelResolve?.(modelOk);
   }
@@ -443,19 +422,9 @@ function classifyHand(lm, handIdx) {
   else if (wasPoint && tHand - pointSince[handIdx] > HYST_HOLD_MS) point = false;
   pointStates[handIdx] = point;
 
-  // 比耶：食指与中指伸直分开，无名指和小指收起，且拇指没有贴住食指。
-  const victorySpread = dist2(lm[8], lm[12]) / scale;
-  const victoryStrict = exts[0] > 0.62 && exts[1] > 0.62 && exts[2] < 0.4 && exts[3] < 0.4 && pinchRatio > 0.48 && victorySpread > 0.22;
-  const victoryLoose = exts[0] > 0.48 && exts[1] > 0.48 && exts[2] < 0.52 && exts[3] < 0.52 && pinchRatio > 0.4 && victorySpread > 0.16;
-  const wasVictory = victoryStates[handIdx];
-  let victory = wasVictory ? victoryLoose : victoryStrict;
-  if (victoryStrict) victorySince[handIdx] = tHand;
-  else if (wasVictory && tHand - victorySince[handIdx] > HYST_HOLD_MS) victory = false;
-
-  // 互斥：OK(心愿文案) / 比耶(随机照片) 优先，抑制指向/捏合。
-  if (ok || victory) { point = false; pinch = false; }
+  // 互斥：OK(心愿文案) 优先，抑制指向/捏合，避免一个手势同时触发多种效果。
+  if (ok) { point = false; pinch = false; }
   okStates[handIdx] = ok;
-  victoryStates[handIdx] = victory;
 
   const cx = (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5;
   const cy = (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5;
@@ -474,7 +443,7 @@ function classifyHand(lm, handIdx) {
   const palmAngle = angleH + diff * 0.5;
 
   return {
-    openness, pinch, point, ok, victory, indexBend, indexReach, palmAngle, exts, thumbOpen, pinchRatio,
+    openness, pinch, point, ok, indexBend, indexReach, palmAngle, exts, thumbOpen, pinchRatio,
     palm: { x: cx, y: cy },
     pinchPoint: { x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 },
     index: { x: lm[8].x, y: lm[8].y },
@@ -499,18 +468,15 @@ function updateGesture(results) {
     gesture.spin = smoothSpin;
     gesture.spinActive = false;
     gesture.ok = false;
-    gesture.victory = false;
     okPrev = false;
-    victoryPrev = false;
+    pinchPrev = false;
     lastPalmAngle = null;
     pointStates[0] = pointStates[1] = false;
     pinchStates[0] = pinchStates[1] = false;
     okStates[0] = okStates[1] = false;
-    victoryStates[0] = victoryStates[1] = false;
     pointSince[0] = pointSince[1] = 0;
     pinchSince[0] = pinchSince[1] = 0;
     okSince[0] = okSince[1] = 0;
-    victorySince[0] = victorySince[1] = 0;
     gesture.pathActive = false;
     gesture.mode = "idle";
     renderDebug("未检测到手\n把手伸到摄像头前试试");
@@ -518,18 +484,16 @@ function updateGesture(results) {
   }
 
   const hs = list.map((lm, i) => classifyHand(lm, i));
-  for (let i = hs.length; i < 2; i++) { pinchStates[i] = false; pointStates[i] = false; okStates[i] = false; victoryStates[i] = false; }
+  for (let i = hs.length; i < 2; i++) { pinchStates[i] = false; pointStates[i] = false; okStates[i] = false; }
 
   // 平滑张合度与缩放，消除识别抖动
   const rawOpenness = hs.reduce((s, h) => s + h.openness, 0) / hs.length;
   smoothOpenness += (rawOpenness - smoothOpenness) * 0.32;
   gesture.openness = smoothOpenness;
   const okNow = hs.some(h => h.ok);
-  const victoryNow = hs.some(h => h.victory) && !okNow;
-  gesture.pinch = hs.some(h => h.pinch) && !okNow && !victoryNow;
-  gesture.point = hs.some(h => h.point) && !okNow && !victoryNow;
+  gesture.pinch = hs.some(h => h.pinch) && !okNow;
+  gesture.point = hs.some(h => h.point) && !okNow;
   gesture.ok = okNow;
-  gesture.victory = victoryNow;
 
   // OK 手势：从无到有时发一次脉冲（带冷却，避免持续触发）
   // 接管模式下交给 ML 层的边沿触发，这里跳过，避免同一手势触发两次文案
@@ -541,11 +505,12 @@ function updateGesture(results) {
   }
   okPrev = okNow;
 
-  if (victoryNow && !victoryPrev && tOk > victoryCooldownUntil) {
-    gesture.victoryPulse++;
-    victoryCooldownUntil = tOk + 900;
+  const pinchNow = gesture.pinch;
+  if (pinchNow && !pinchPrev && tOk > pinchCooldownUntil) {
+    gesture.pinchPulse++;
+    pinchCooldownUntil = tOk + 900;
   }
-  victoryPrev = victoryNow;
+  pinchPrev = pinchNow;
 
   // 主导手：优先正在指向的，其次捏合的
   let pointerIdx = hs.findIndex(h => h.point);
@@ -584,7 +549,7 @@ function updateGesture(results) {
   // 旋转与「食指主导」手势互斥：
   //   伸食指 / 捏合 / OK 时，掌心角度的变化不该被当成「旋掌」，
   //   避免「明明是伸食指却被识别成向右旋转」。
-  const indexLeading = gesture.point || gesture.pinch || gesture.ok || gesture.victory;
+  const indexLeading = gesture.point || gesture.pinch || gesture.ok;
   if (indexLeading) { smoothSpin = 0; spinActive = false; }
   if (!spinActive) smoothSpin *= 0.94;
   lastPalmAngle = pa;
@@ -622,9 +587,8 @@ function updateGesture(results) {
   if (gesture.palmPath.length > 48) gesture.palmPath.shift();
   gesture.pathActive = gesture.palmPath.length > 3;
 
-  // 模式优先级：OK > 比耶 > 指向 > 捏合 > 旋转 > 握拳/张开
+  // 模式优先级：OK > 指向 > 捏合 > 旋转 > 握拳/张开
   gesture.mode = gesture.ok ? "ok"
-    : gesture.victory ? "victory"
     : gesture.point ? "point"
     : gesture.pinch ? "pinch"
     : gesture.spinActive ? "spin"
@@ -822,11 +786,10 @@ function updateHUD() {
     idle: ["等待手势", "张开手掌，让树在光里舒展", 0.15],
     fist: ["握拳 · 聚合", "星光收拢，化作一棵圣诞树", 1 - gesture.openness],
     open: ["张开 · 绽放", "双手开合，缩放并扩散这棵树", gesture.openness],
-    pinch: ["捏合 · 悬浮", "星光悬停散开，看着这棵树", 0.9],
+    pinch: ["捏合 · 随机回忆", "再次捏合，换一张照片", 1],
     spin: ["旋掌 · 转动", "顺 / 逆时针转动手掌，让树旋转", 0.7],
     point: ["指尖 · 牵引", "食指牵引星光，让光随笔尖流动", 1],
     ok: ["OK · 心愿", "星光四散，一句只给你的话", 1],
-    victory: ["比耶 · 随机回忆", "再比耶一次，换一张照片", 1],
   }[gesture.mode] || ["等待手势", "", 0.2];
 
   els.gestureTitle.textContent = label[0];
@@ -842,11 +805,6 @@ function updateHUD() {
   els.cameraPanel.classList.toggle("is-tracking", gesture.handPresent);
   els.videoPlaceholder.style.opacity = gesture.handPresent ? "0" : "1";
 }
-
-/* ============================================================
-   六、照片查看器常量
-   ============================================================ */
-const VIEWER_SHOW_MS = 3000;   // 大图展示多久后自动关闭
 
 /* ============================================================
    六·五、OK 手势 —— 粒子四散 + 中央随机文案
@@ -930,7 +888,7 @@ function watchOkPulse() {
   }
 }
 
-let lastVictoryPulse = 0;
+let lastPinchPulse = 0;
 let lastRandomPhotoId = null;
 function showRandomPhoto() {
   if (!photos.length) {
@@ -945,12 +903,12 @@ function showRandomPhoto() {
   els.wishQuote.classList.remove("is-visible");
   gesture.wishActive = false;
   pulsePhoto(rec.id);
-  openViewer(rec, false);
+  openViewer(rec);
 }
 
-function watchVictoryPulse() {
-  if (gesture.victoryPulse !== lastVictoryPulse) {
-    lastVictoryPulse = gesture.victoryPulse;
+function watchPinchPulse() {
+  if (gesture.pinchPulse !== lastPinchPulse) {
+    lastPinchPulse = gesture.pinchPulse;
     showRandomPhoto();
   }
 }
@@ -985,7 +943,7 @@ const VIEWER_ENTRANCES = [
   ], { duration: 980, easing: "cubic-bezier(0.22,1,0.36,1)", fill: "forwards" }),
 ];
 
-function openViewer(rec, autoClose = true) {
+function openViewer(rec) {
   if (!rec) return;
   if (viewerState.open && viewerState.id === rec.id) return;
   closeViewer(true);
@@ -993,7 +951,6 @@ function openViewer(rec, autoClose = true) {
   els.viewerImage.src = rec.fullSrc || rec.src;
   els.viewerTitle.textContent = rec.caption || "圣诞回忆";
   els.viewerDesc.textContent = "有些光，只想与你一起收藏。";
-  els.viewerHintText.textContent = autoClose ? "回忆会自己收起 · 3 秒后回到星光里" : "再次比耶 ✌️ 换一张 · 点背景或 Esc 关闭";
   els.viewer.classList.add("is-open");
   root.classList.add("viewer-open");
 
@@ -1007,18 +964,9 @@ function openViewer(rec, autoClose = true) {
   ], { duration: 800, delay: 260, easing: "cubic-bezier(0.16,1,0.3,1)", fill: "forwards" });
 
   highlightPhoto(rec.id, true);
-
-  // 点击照片保留自动关闭；比耶抽取的回忆持续展示，直到再次比耶或手动关闭。
-  clearTimeout(viewerAutoCloseTimer);
-  if (autoClose) {
-    viewerAutoCloseTimer = setTimeout(() => {
-      if (viewerState.open && viewerState.id === rec.id) closeViewer();
-    }, VIEWER_SHOW_MS);
-  }
 }
 
 function closeViewer(silent = false) {
-  clearTimeout(viewerAutoCloseTimer);
   if (viewerState.open && !silent) {
     viewerState.closeAnim = els.viewerCard.animate([
       { opacity: 1, transform: "scale(1)" },
@@ -1039,27 +987,6 @@ function closeViewer(silent = false) {
 // 手动关闭入口（键盘/无障碍），展示后也会自动关闭
 els.viewerClose.addEventListener("click", () => closeViewer());
 els.viewer.querySelector(".photo-viewer__backdrop").addEventListener("click", () => closeViewer());
-
-let photoPointerDown = null;
-els.scene.addEventListener("pointerdown", (e) => {
-  photoPointerDown = { id: e.pointerId, x: e.clientX, y: e.clientY };
-});
-els.scene.addEventListener("pointercancel", () => { photoPointerDown = null; });
-els.scene.addEventListener("pointerup", (e) => {
-  if (!photoPointerDown || photoPointerDown.id !== e.pointerId) return;
-  const moved = Math.hypot(e.clientX - photoPointerDown.x, e.clientY - photoPointerDown.y);
-  photoPointerDown = null;
-  if (moved > 8 || viewerState.open) return;
-  const hit = getScreenPhotos()
-    .map((photo) => ({ ...photo, distance: Math.hypot(photo.x - e.clientX, photo.y - e.clientY) }))
-    .filter((photo) => photo.distance <= 52)
-    .sort((a, b) => a.distance - b.distance)[0];
-  if (!hit) return;
-  const rec = photos.find((photo) => photo.id === hit.id);
-  if (!rec) return;
-  pulsePhoto(rec.id);
-  openViewer(rec);
-});
 
 /* ============================================================
    八、回忆面板（照片墙）
@@ -1239,11 +1166,9 @@ async function startCamera() {
 
     if (!handLandmarker) {
       els.startLabel.textContent = "模型加载中…";
-      setStatus("手势模型加载中，请稍候…");
       const ok = await modelReady;
       if (!ok || !handLandmarker) {
-        enterExperience(false);
-        showToast("手势识别不可用 · 已进入鼠标与触摸漫游", 4200);
+        showToast("手势模型加载失败，请刷新后重试", 4500);
         return;
       }
     }
@@ -1264,16 +1189,15 @@ async function startCamera() {
       startLoop();
       showToast("摄像头已开启 · 试试握拳与张开 ✦", 3600);
     } catch (e) {
-      console.warn("摄像头不可用，进入漫游模式", e);
+      console.warn("摄像头开启失败", e);
       stream?.getTracks().forEach((track) => track.stop());
       stream = null;
       els.webcam.srcObject = null;
-      enterExperience(false);
-      showToast("已进入漫游模式 · 可拖拽旋转、缩放与触摸控制", 4200);
+      showToast("摄像头开启失败，请允许权限后重试", 4200);
     }
   } finally {
     els.startCamera.disabled = false;
-    els.startLabel.textContent = "用手势点亮";
+    els.startLabel.textContent = "点亮圣诞树";
   }
 }
 
@@ -1284,16 +1208,11 @@ els.envelopeOpen.addEventListener("click", () => {
 });
 
 els.startCamera.addEventListener("click", startCamera);
-els.startDemo.addEventListener("click", () => {
-  enterExperience(false);
-  showToast("漫游模式 · 拖拽旋转，滚轮缩放，也可上传照片", 4200);
-});
 
 els.cameraToggle.addEventListener("click", () => {
   if (stream) {
     els.cameraPanel.classList.toggle("is-visible");
   } else {
-    setStatus(handLandmarker ? "点击开启摄像头" : "手势模型加载中…", handLandmarker ? "ready" : "");
     startCamera();
   }
 });
@@ -1360,7 +1279,7 @@ function startLoop() {
     drawTrail();
     updateHUD();
     watchOkPulse();
-    watchVictoryPulse();
+    watchPinchPulse();
     updateTrainer(t);
   }
   requestAnimationFrame(frame);
