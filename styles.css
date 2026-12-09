@@ -1277,14 +1277,17 @@ textarea:focus {
   z-index: 2;
   width: min(78vw, 360px, 47vh);
   aspect-ratio: 3 / 4;
-  padding: 11px;
-  border: 1px solid rgba(255, 246, 222, 0.28);
-  border-radius: 4px;
-  background: linear-gradient(145deg, #eee3ce, #d9c9ab);
+  padding: 7px;
+  border: 1px solid #ffe8a3;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #7b4c12 0%, #ffd966 18%, #fff0a6 34%, #b57a19 52%, #ffd966 75%, #7b4c12 100%);
+  outline: 1px solid rgba(255, 217, 102, 0.32);
+  outline-offset: 2px;
   box-shadow:
     0 50px 110px rgba(0, 0, 0, 0.48),
-    0 0 0 1px rgba(63, 44, 22, 0.2),
-    0 0 70px rgba(255, 207, 117, 0.15);
+    inset 0 0 0 2px rgba(93, 54, 8, 0.42),
+    inset 0 0 0 3px rgba(255, 240, 166, 0.36),
+    0 0 46px rgba(255, 217, 102, 0.28);
   transform-style: preserve-3d;
   will-change: transform, opacity, filter, clip-path;
   opacity: 0;
@@ -2336,7 +2339,7 @@ textarea:focus {
 }
 
 /* ============================================================
-   OK 手势：中央随机文案（小众 · 简洁 · 高级）
+   双手张开：中央随机祝福
    ============================================================ */
 .wish-quote {
   position: absolute;
@@ -2508,10 +2511,10 @@ textarea:focus {
   text-transform: uppercase;
 }
 
-.dedication__edit {
+.dedication__edit,
+.dedication__toggle {
   position: absolute;
   top: 12px;
-  right: 12px;
   display: grid;
   place-items: center;
   width: 26px;
@@ -2519,13 +2522,46 @@ textarea:focus {
   border: 1px solid var(--line);
   border-radius: 50%;
   color: var(--ivory-faint);
+  background: rgba(3, 10, 7, 0.72);
   opacity: 0;
   transition: opacity 240ms, color 240ms, border-color 240ms, transform 300ms var(--ease-out);
 }
-.dedication__edit svg { width: 13px; height: 13px; }
+.dedication__edit { right: 44px; }
+.dedication__toggle { right: 12px; }
+.dedication__edit svg,
+.dedication__toggle svg { width: 13px; height: 13px; }
+.dedication__eye-closed { display: none; }
 .dedication:hover .dedication__edit,
-.dedication__edit:focus-visible { opacity: 1; }
-.dedication__edit:hover { color: var(--gold-bright); border-color: var(--line-strong); transform: rotate(-12deg); }
+.dedication:hover .dedication__toggle,
+.dedication__edit:focus-visible,
+.dedication__toggle:focus-visible { opacity: 1; }
+.dedication__edit:hover,
+.dedication__toggle:hover { color: var(--gold-bright); border-color: var(--line-strong); }
+.dedication__edit:hover { transform: rotate(-12deg); }
+
+#dedication.is-hidden {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: none;
+}
+#dedication.is-hidden .dedication__corner,
+#dedication.is-hidden .dedication__label,
+#dedication.is-hidden .dedication__row,
+#dedication.is-hidden .dedication__line,
+#dedication.is-hidden .dedication__foot {
+  opacity: 0;
+  pointer-events: none;
+}
+#dedication.is-hidden .dedication__edit { display: none; }
+#dedication.is-hidden .dedication__toggle {
+  opacity: 1;
+  pointer-events: auto;
+}
+#dedication.is-hidden .dedication__eye-open { display: none; }
+#dedication.is-hidden .dedication__eye-closed { display: block; }
 
 /* 主屏上的题字定位：左侧垂直居中偏上，绝不进入中央树区 */
 #dedication {
@@ -2663,7 +2699,8 @@ textarea:focus {
   transition: none;
   background: linear-gradient(150deg, rgba(12, 28, 20, 0.6), rgba(4, 11, 8, 0.32));
 }
-.dedication-editor__preview .dedication__edit { display: none; }
+.dedication-editor__preview .dedication__edit,
+.dedication-editor__preview .dedication__toggle { display: none; }
 
 .dedication-editor__foot {
   display: flex;
@@ -2693,7 +2730,8 @@ textarea:focus {
     padding: 15px 18px 13px;
   }
   .dedication { max-width: 46vw; }
-  .dedication__edit { opacity: 1; }
+  .dedication__edit,
+  .dedication__toggle { opacity: 1; }
 }
 
 
@@ -2892,7 +2930,7 @@ textarea:focus {
 /* ============================================================
    净屏观赏模式（cinema mode）
    root 加 .is-cinema：隐藏一切手势提示 / 教学图标 / 控件，
-   只留下圣诞树、心愿文案与题字本身。
+   只留下圣诞树、照片、祝福与题字本身。
    ============================================================ */
 #experience.is-cinema .topbar,
 #experience.is-cinema .gesture-pill,
@@ -2901,7 +2939,8 @@ textarea:focus {
 #experience.is-cinema .camera-panel,
 #experience.is-cinema .trainer,
 #experience.is-cinema .toast,
-#experience.is-cinema .dedication__edit {
+#experience.is-cinema .dedication__edit,
+#experience.is-cinema .dedication__toggle {
   opacity: 0 !important;
   pointer-events: none !important;
   visibility: hidden !important;

@@ -3,6 +3,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { build as bundle } from "esbuild";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const DIST = path.join(ROOT, "dist");
@@ -28,6 +29,15 @@ await mkdir(DIST, { recursive: true });
 await Promise.all(STATIC_ENTRIES.map(async (entry) => {
   await cp(path.join(ROOT, entry), path.join(DIST, entry), { recursive: true });
 }));
+
+await bundle({
+  entryPoints: [path.join(ROOT, "vendor", "hand-gesture-kit", "runtime.ts")],
+  outfile: path.join(DIST, "vendor", "hand-gesture-kit.js"),
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: "es2020",
+});
 
 const entries = await readdir(PHOTOS, { withFileTypes: true });
 const unsupported = entries.filter((entry) =>

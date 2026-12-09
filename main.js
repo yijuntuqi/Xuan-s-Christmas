@@ -188,7 +188,7 @@ const VERT = `
     pos.y += cos(uTime * 0.55 + aPhase) * w;
     pos.z += sin(uTime * 0.65 + aPhase * 1.4) * w;
     vColor = aColor;
-    // 闪烁 × 整体淡出（OK 文案时粒子隐去）
+    // 闪烁
     vAlpha = (0.55 + 0.45 * sin(uTime * 2.2 + aPhase * 2.0)) * uFade;
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
     gl_PointSize = aSize * uDpr * (72.0 / max(-mv.z, 0.1)) * (1.0 - 0.25 * uSpread);
@@ -476,7 +476,7 @@ export function pulsePhoto(id) {
 let spreadCur = 0;
 let scaleCur = 1;
 let spinCur = 0;   // 手掌旋转驱动的角速度
-let fadeCur = 1;   // 整体淡出：1=完整显示，≈0=隐去（OK文案时）
+let fadeCur = 1;   // 祝福展示时压低粒子亮度
 
 function updatePhotos(time, fade = 1) {
   for (const o of photoObjects) {
@@ -513,22 +513,18 @@ function animate() {
   let target = smoothstep(0.16, 0.82, gesture.openness);
   if (!gesture.handPresent) target = 0;
   if (gesture.pinch) target = Math.max(target, 0.9);   // 捏合：保持散开
-  if (gesture.ok) target = 1;                          // OK：粒子彻底四散
   spreadCur += (target - spreadCur) * (1 - Math.exp(-dt * 4.2));
 
-  // 整体淡出：OK 文案展示期间粒子几乎隐去，让文案成为绝对主角
-  let fadeTarget = 1;
-  if (gesture.wishActive) fadeTarget = 0.06;          // 文案：粒子隐去
+  const fadeTarget = gesture.wishActive ? 0.06 : 1;
   fadeCur += (fadeTarget - fadeCur) * (1 - Math.exp(-dt * (gesture.wishActive ? 4.5 : 3.2)));
 
   const sTarget = gesture.handPresent ? clamp(gesture.scale, 0.55, 1.75) : 1;
   scaleCur += (sTarget - scaleCur) * (1 - Math.exp(-dt * 4));
   treeRoot.scale.setScalar(scaleCur);
 
-  // 旋转：基础缓慢旋转 + 手掌顺逆时针控制；OK 四散时轻微加速，营造绽放感
+  // 旋转：基础缓慢旋转 + 手掌顺逆时针控制
   spinCur += (gesture.spin - spinCur) * (1 - Math.exp(-dt * 6));
-  const spinBoost = gesture.ok ? 0.5 : 0;
-  treeRoot.rotation.y += dt * (0.06 + spreadCur * 0.12 + spinCur + spinBoost);
+  treeRoot.rotation.y += dt * (0.06 + spreadCur * 0.12 + spinCur);
   treeRoot.position.y = Math.sin(time * 0.7) * 0.1;
 
   // 更新 shader uniform（位置插值全在 GPU）
@@ -536,13 +532,13 @@ function animate() {
   treeUniforms.uTime.value = time;
   treeUniforms.uFade.value = fadeCur;
 
-  // 光环随散开淡入并反向缓慢旋转（跟随整体淡出）
+  // 光环随散开淡入并反向缓慢旋转
   ringGroup.children.forEach(r => {
     r.rotation.y += dt * r.userData.speed * (1 + spreadCur);
     r.material.opacity = (0.35 + spreadCur * 0.4) * fadeCur;
   });
 
-  // 心形呼吸（跟随整体淡出）
+  // 心形呼吸
   const pulse = 0.85 + 0.15 * Math.sin(time * 2.1);
   heartLight.intensity = (2.8 + pulse * 1.2) * fadeCur;
   heartGlow.material.opacity = (0.6 + pulse * 0.3) * fadeCur;

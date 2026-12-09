@@ -113,6 +113,14 @@
         <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7.5 18.5 3 20l1.5-4.5L16.5 3.5z"/>
       </svg>
     </button>
+    <button class="dedication__toggle" id="dedication-toggle" title="隐藏题字" aria-label="隐藏题字" aria-pressed="false">
+      <svg class="dedication__eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/>
+      </svg>
+      <svg class="dedication__eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 3l18 18M10.6 5.6A10.8 10.8 0 0112 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 01-2.7 3.5M6.2 6.2C3.7 8.1 2.5 12 2.5 12s3.5 6.5 9.5 6.5a10.7 10.7 0 004.4-.9M9.9 9.9a3 3 0 004.2 4.2"/>
+      </svg>
+    </button>
   </div>
 
   <!-- ============ 底部手势说明 ============ -->
@@ -142,15 +150,22 @@
       </span>
       <span class="gesture-item__copy"><b>旋掌转动</b><small>顺逆时针转树</small></span>
     </div>
-    <div class="gesture-item" data-gesture="ok">
+    <div class="gesture-item" data-gesture="pinch">
       <span class="gesture-item__icon">
         <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 20V7a2 2 0 014 0v13M18 20v-9a2 2 0 014 0v9"/>
-          <circle cx="9" cy="22" r="3"/><circle cx="23" cy="22" r="3"/>
-          <path d="M12 25h8"/>
+          <path d="M10 26c-3-2-5-5-5-8v-4a2 2 0 014 0v3M9 14V7a2 2 0 014 0v7M13 14V5a2 2 0 014 0v9"/>
+          <path d="M17 14c2-3 5-4 7-2s1 5-1 7l-5 5c-2 2-5 3-8 2M17 14l-4 4M23 12l3-3M25 17h4"/>
         </svg>
       </span>
-      <span class="gesture-item__copy"><b>OK · 心愿</b><small>拇指食指成圈，星光四散，浮现一句心里话</small></span>
+      <span class="gesture-item__copy"><b>捏合 · 回忆</b><small>张开后捏合抽取照片，松开再捏换一张</small></span>
+    </div>
+    <div class="gesture-item" data-gesture="wish">
+      <span class="gesture-item__icon">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 17V9a2 2 0 014 0v6M7 14V6a2 2 0 014 0v8M11 13V8a2 2 0 014 0v8c0 5-2 8-6 8S3 21 3 17zM29 17V9a2 2 0 00-4 0v6M25 14V6a2 2 0 00-4 0v8M21 13V8a2 2 0 00-4 0v8c0 5 2 8 6 8s6-3 6-7z"/>
+        </svg>
+      </span>
+      <span class="gesture-item__copy"><b>双手 · 祝福</b><small>双手同时张开，浮现一句心愿</small></span>
     </div>
   </div>
 
@@ -284,7 +299,7 @@
     </button>
   </div>
 
-  <!-- ============ OK 手势：中央随机文案 ============ -->
+  <!-- ============ 双手张开：中央随机祝福 ============ -->
   <div class="wish-quote" id="wish-quote" aria-live="polite">
     <div class="wish-quote__ornament"><span></span><i>✦</i><span></span></div>
     <p class="wish-quote__text" id="wish-quote-text"></p>
@@ -303,11 +318,12 @@
       <div class="welcome-card__item"><b>✊ 握拳</b><span>粒子聚成树</span></div>
       <div class="welcome-card__item"><b>🖐️ 张开</b><span>散开 · 缩放</span></div>
       <div class="welcome-card__item"><b>🔄 旋掌</b><span>转动圣诞树</span></div>
-      <div class="welcome-card__item"><b>👌 OK</b><span>心愿文案</span></div>
+      <div class="welcome-card__item"><b>🤏 捏合</b><span>张开后抽取回忆</span></div>
+      <div class="welcome-card__item"><b>👐 双手张开</b><span>显示祝福话语</span></div>
     </div>
     <div class="welcome-card__tip">
       <span class="welcome-card__tip-icon">◉</span>
-      <div><b>想安静看树？</b>点右上角「净屏观赏」，所有提示都会隐去，只留星光、照片与心愿。再点一次或按 P 返回。</div>
+      <div><b>想安静看树？</b>点右上角「净屏观赏」，所有提示都会隐去，只留星光、照片与回忆。再点一次或按 P 返回。</div>
     </div>
     <div class="welcome-card__foot">照片丢进项目根目录就会自动上树 · 摄像头画面只在本机处理</div>
   </aside>

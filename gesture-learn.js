@@ -20,8 +20,6 @@ export const CLASSES = [
   { key: "fist",  name: "握拳",       short: "拳",   color: "#a83345" },
   { key: "open",  name: "张开",       short: "张",   color: "#d9b370" },
   { key: "pinch", name: "捏合",       short: "捏",   color: "#7ec8a0" },
-  { key: "point", name: "食指",       short: "指",   color: "#8fb8e8" },
-  { key: "ok",    name: "OK",         short: "OK",   color: "#f0cf7a" },
 ];
 const CLASS_KEYS = CLASSES.map(c => c.key);
 const KEY_INDEX = Object.fromEntries(CLASS_KEYS.map((k, i) => [k, i]));
@@ -314,7 +312,6 @@ function saveCfg() { try { localStorage.setItem(LS_CFG, JSON.stringify(config));
 
 let lastPrediction = null;
 let lastFeatures = null;
-let mlOkPrev = false;      // ML 侧 OK 边沿检测（接管模式下触发文案）
 
 // —— 切换手势时的「接管保持」：低置信度过渡帧不立刻退回规则层 ——
 let takeoverHold = "";     // 最近一次稳定接管的类别
@@ -327,7 +324,6 @@ export function recognize(landmarks) {
   lastFeatures = extractFeatures(landmarks);
   if (!lastFeatures) {
     lastPrediction = null; gesture.mlLabel = ""; gesture.mlConfidence = 0;
-    mlOkPrev = false;
     return null;
   }
   const pred = config.engine === "nn" && nn ? predictNN(lastFeatures) : predictKNN(lastFeatures);
@@ -342,7 +338,6 @@ export function recognize(landmarks) {
 export function resetRecognition() {
   lastPrediction = null;
   lastFeatures = null;
-  mlOkPrev = false;
   takeoverHold = "";
   takeoverHoldAt = 0;
   gesture.mlLabel = "";
@@ -361,17 +356,16 @@ export function getLastPrediction() { return lastPrediction; }
 export function getLastFeatures() { return lastFeatures; }
 
 /* ============================================================
-   六、ML 接管：用预测覆盖规则判定（只覆盖离散姿态，旋转/缩放仍用规则）
+   六、ML 接管：仅辅助握拳 / 张开，捏合与双手祝福始终由五手势状态机管理
    ============================================================ */
 export function applyTakeover() {
-  // 未接管：不写任何手势状态，且清掉保持与边沿，退出后干净重来
+  // 未接管：不写任何手势状态，且清掉保持，退出后干净重来
   // 注意：纯预览模式只收起面板，不暂停接管——否则树会退回规则判定，「效果」就不对了
   if (!config.takeover) {
     takeoverHold = "";
-    mlOkPrev = false;
     return;
   }
-  if (!lastPrediction) { mlOkPrev = false; return; }
+  if (!lastPrediction) return;
 
   const t = performance.now();
   const conf = lastPrediction.confidence;
@@ -388,22 +382,12 @@ export function applyTakeover() {
   } else {
     // 长时间低置信度：交还规则层
     takeoverHold = "";
-    mlOkPrev = false;
     return;
   }
 
-  gesture.pinch = L === "pinch";
-  gesture.point = L === "point";
-  gesture.ok = L === "ok";
   // 握拳 / 张开 → 覆盖 openness，驱动聚合 / 散开
   if (L === "fist") gesture.openness = 0.12;
   else if (L === "open") gesture.openness = 0.92;
-  gesture.mode = gesture.ok ? "ok" : gesture.point ? "point"
-    : gesture.pinch ? "pinch" : L === "fist" ? "fist" : L === "open" ? "open" : gesture.mode;
-  // ML 识别到 OK 的上升沿 → 递增 okPulse，复用现有文案触发链
-  const mlOkNow = L === "ok";
-  if (mlOkNow && !mlOkPrev) gesture.okPulse++;
-  mlOkPrev = mlOkNow;
 }
 
 /* ============================================================

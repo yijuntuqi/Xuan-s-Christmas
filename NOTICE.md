@@ -22,6 +22,16 @@
 
 本项目使用了 `vision_bundle.mjs`、`wasm/` 下的 WASM / JS 运行时，用于浏览器端手部关键点检测（Hand Landmarker）。
 
+## open-source-hands / hand-gesture-kit
+
+- **来源**：https://github.com/abouchedidxcode/open-source-hands
+- **本地文件**：`vendor/hand-gesture-kit/`
+- **许可**：MIT License
+- **版权**：Copyright © 2026 abouchedidxcode
+- **许可证全文**：`vendor/hand-gesture-kit/LICENSE`
+
+本项目原样使用该项目的 `GestureEngine`、姿态识别、动作识别、One Euro 平滑与 MediaPipe 转换代码，用于稳定的捏合、OK、张开和握拳事件。
+
 ## hand_landmarker.task 模型
 
 - **来源**：Google MediaPipe 官方预训练手部关键点模型
