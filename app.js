@@ -698,6 +698,8 @@ const WISHES = [
   ["岁月悠长，星光为伴", "spanned by starlight"],
   ["若你决定灿烂，山无遮海无拦", "go, and be brilliant"],
   ["此去经年，愿你平安喜乐", "peace be with you"],
+  ["新的一年，也要一直在我身边", "stay with me, always"],
+  ["往后的每一天，都想和你一起度过", "every day with you"],
 ];
 
 let wishFadeTimer = null;
