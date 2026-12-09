@@ -655,7 +655,7 @@ function updateHUD() {
     idle: ["等待手势", "张开手掌，让树在光里舒展", 0.15],
     fist: ["握拳 · 聚合", "星光收拢，化作一棵圣诞树", 1 - gesture.openness],
     open: ["张开 · 绽放", "星光散开，捏合抽取一张回忆", gesture.openness],
-    pinch: ["捏合 · 随机回忆", "松开后再捏合，换一张照片", 1],
+    pinch: ["捏合 · 随机回忆", "张开手掌，让照片回到星光里", 1],
     spin: ["旋掌 · 转动", "顺 / 逆时针转动手掌，让树旋转", 0.7],
     wish: ["比耶 · 祝福", "一句只给你的心愿", 1],
   }[gesture.mode] || ["等待手势", "", 0.2];
@@ -779,6 +779,7 @@ function watchFistPulse() {
 let lastPinchPulse = 0;
 let lastRandomPhotoId = null;
 let nextRandomPhoto = null;
+let pinchPhotoActive = false;
 const viewerPreloads = new Map();
 
 function preloadViewerPhoto(rec) {
@@ -830,6 +831,7 @@ function showRandomPhoto() {
   if (wishAnimating) cancelWishQuote();
   pulsePhoto(rec.id);
   openViewer(rec, ready);
+  pinchPhotoActive = true;
   prepareNextRandomPhoto(rec.id);
 }
 
@@ -838,6 +840,10 @@ function watchPinchPulse() {
     lastPinchPulse = gesture.pinchPulse;
     showRandomPhoto();
   }
+}
+
+function watchPinchRelease() {
+  if (pinchPhotoActive && !gesture.pinch) closeViewer();
 }
 
 /* ============================================================
@@ -909,13 +915,15 @@ async function openViewer(rec, ready) {
     const previousId = viewerState.id;
     els.viewerImageNext.src = image.src;
     const fadeOut = els.viewerImage.animate([
-      { opacity: 1 },
-      { opacity: 0 },
-    ], { duration: 220, easing: "ease-out", fill: "forwards" });
+      { opacity: 1, transform: "scale(1)", filter: "blur(0)" },
+      { opacity: 0.75, transform: "scale(0.86)", filter: "blur(2px)", offset: 0.65 },
+      { opacity: 0, transform: "scale(0.82)", filter: "blur(5px)" },
+    ], { duration: 300, easing: "cubic-bezier(0.25,0.1,0.25,1)", fill: "forwards" });
     const fadeIn = els.viewerImageNext.animate([
-      { opacity: 0, transform: "scale(1.025)" },
-      { opacity: 1, transform: "scale(1)" },
-    ], { duration: 280, easing: "ease-out", fill: "forwards" });
+      { opacity: 0, transform: "scale(0.84)", filter: "blur(4px)" },
+      { opacity: 1, transform: "scale(0.87)", filter: "blur(1px)", offset: 0.2 },
+      { opacity: 1, transform: "scale(1)", filter: "blur(0)" },
+    ], { duration: 380, delay: 100, easing: "cubic-bezier(0.25,0.1,0.25,1)", fill: "forwards" });
     viewerSwapAnimations = [fadeOut, fadeIn];
     try {
       await Promise.all([fadeOut.finished, fadeIn.finished]);
@@ -948,6 +956,7 @@ async function openViewer(rec, ready) {
 }
 
 function closeViewer(silent = false) {
+  pinchPhotoActive = false;
   viewerSwapVersion++;
   cancelViewerSwap();
   if (viewerState.open && !silent) {
@@ -1265,6 +1274,7 @@ function startLoop() {
     watchFistPulse();
     watchWishPulse();
     watchPinchPulse();
+    watchPinchRelease();
     updateTrainer(t);
   }
   requestAnimationFrame(frame);
