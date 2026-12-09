@@ -30,7 +30,15 @@
 - **版权**：Copyright © 2026 abouchedidxcode
 - **许可证全文**：`vendor/hand-gesture-kit/LICENSE`
 
-本项目原样使用该项目的 `GestureEngine`、姿态识别、动作识别、One Euro 平滑与 MediaPipe 转换代码，用于稳定的捏合、OK、张开和握拳事件。
+本项目原样使用该项目的 `GestureEngine`、姿态识别、动作识别、One Euro 平滑与 MediaPipe 转换代码，用于比耶祝福和握拳事件。
+
+## gesture-Christmas_tree-3d_with_photo
+
+- **来源**：https://github.com/Timo8848/gesture-Christmas_tree-3d_with_photo
+- **许可**：MIT License
+- **许可证全文**：https://github.com/Timo8848/gesture-Christmas_tree-3d_with_photo/blob/main/LICENSE
+
+`app.js` 的捏合识别采用该项目的手掌长度归一化算法与判定阈值，并增加松开后再次抽取的触发状态。
 
 ## hand_landmarker.task 模型
 

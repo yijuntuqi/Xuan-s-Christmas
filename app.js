@@ -104,23 +104,15 @@ const dist2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const now = () => performance.now();
 
 export const gestureEngine = new GestureEngine();
-let lastDoubleOpenAt = -1;
+const PINCH_ENTER_RATIO = 0.35;
+const PINCH_RELEASE_RATIO = 0.45;
+const FIST_EXTENSION_RATIO = 1.5;
+const MIN_HAND_SIZE = 0.02;
+let pinchLatched = false;
+let victoryLatched = false;
 
-function handlePhotoPose(event) {
-  if (event.phase === "start") gesture.pinchPulse++;
-}
-gestureEngine.on("pinch", handlePhotoPose);
-gestureEngine.on("ok", handlePhotoPose);
 gestureEngine.on("fist", (event) => {
   if (event.phase === "start") gesture.fistPulse++;
-});
-gestureEngine.on("open", (event) => {
-  if (event.phase !== "start" || event.t === lastDoubleOpenAt) return;
-  const openHands = gestureEngine.frame.hands.filter((hand) => hand.pose === "open");
-  if (openHands.length >= 2) {
-    lastDoubleOpenAt = event.t;
-    gesture.wishPulse++;
-  }
 });
 
 /**
@@ -128,6 +120,8 @@ gestureEngine.on("open", (event) => {
  */
 function resetGestureState() {
   gestureEngine.reset();
+  pinchLatched = false;
+  victoryLatched = false;
   lastPalmAngle = null;
   lastPalmAngleTime = 0;
   smoothSpin = 0;
@@ -177,6 +171,8 @@ window.addEventListener("keydown", (e) => {
 // 训练面板的「重置识别」按钮 → 同步清空五手势状态机。
 bus.on("ui:reset-gesture", () => {
   gestureEngine.reset();
+  pinchLatched = false;
+  victoryLatched = false;
   lastPalmAngle = null;
   lastPalmAngleTime = 0;
   smoothSpin = 0;
@@ -383,6 +379,22 @@ function classifyHand(lm) {
   };
 }
 
+function measureHandGesture(lm) {
+  const wrist = lm[0];
+  const middleMCP = lm[9];
+  const handSize = dist2(middleMCP, wrist);
+  if (handSize < MIN_HAND_SIZE) {
+    return { handSize, extensionRatio: 0, pinchRatio: Infinity };
+  }
+  const tips = [lm[8], lm[12], lm[16], lm[20]];
+  const avgTipDist = tips.reduce((sum, tip) => sum + dist2(tip, wrist), 0) / tips.length;
+  return {
+    handSize,
+    extensionRatio: avgTipDist / handSize,
+    pinchRatio: dist2(lm[4], lm[8]) / handSize,
+  };
+}
+
 function updateGesture(results) {
   const list = results.landmarks || [];
   currentLandmarks = list;
@@ -397,11 +409,11 @@ function updateGesture(results) {
   }));
   const aspect = (els.webcam.videoWidth || 16) / (els.webcam.videoHeight || 9);
   const libraryFrame = gestureEngine.update(fromMediaPipe(rawHands, aspect), now());
-  const photoPose = libraryFrame.hands.some((hand) => hand.pose === "pinch" || hand.pose === "ok");
-  const doubleOpen = libraryFrame.hands.length >= 2 && libraryFrame.hands.every((hand) => hand.pose === "open");
   const fistPose = libraryFrame.hands.some((hand) => hand.pose === "fist");
 
   if (list.length === 0) {
+    pinchLatched = false;
+    victoryLatched = false;
     smoothOpenness += (0 - smoothOpenness) * 0.2;
     smoothScale += (1 - smoothScale) * 0.15;
     smoothSpin += (0 - smoothSpin) * 0.2;
@@ -418,11 +430,29 @@ function updateGesture(results) {
   }
 
   const hs = list.map((lm) => classifyHand(lm));
+  const measurements = list.map((lm) => measureHandGesture(lm));
 
   // 平滑张合度与缩放，保留现有张开 / 握拳手感。
   const rawOpenness = hs.reduce((s, h) => s + h.openness, 0) / hs.length;
   smoothOpenness += (rawOpenness - smoothOpenness) * 0.32;
   gesture.openness = smoothOpenness;
+
+  const released = measurements.every((m) =>
+    m.handSize < MIN_HAND_SIZE || m.extensionRatio < FIST_EXTENSION_RATIO || m.pinchRatio > PINCH_RELEASE_RATIO
+  );
+  if (released) pinchLatched = false;
+  const rawPinchPose = !fistPose && measurements.some((m) =>
+    m.handSize >= MIN_HAND_SIZE && m.extensionRatio >= FIST_EXTENSION_RATIO && m.pinchRatio < PINCH_ENTER_RATIO
+  );
+  const canPickPhoto = gesture.openness >= 0.4 || viewerState.open;
+  if (rawPinchPose && !pinchLatched) {
+    pinchLatched = true;
+    if (canPickPhoto) gesture.pinchPulse++;
+  }
+  const photoPose = rawPinchPose && canPickPhoto;
+  const victoryPose = !fistPose && !rawPinchPose && libraryFrame.hands.some((hand) => hand.pose === "victory");
+  if (victoryPose && !victoryLatched) gesture.wishPulse++;
+  victoryLatched = victoryPose;
 
   gesture.pinch = photoPose;
 
@@ -455,9 +485,9 @@ function updateGesture(results) {
       smoothSpin *= 0.82; // 停转时更快衰减到静止
     }
   }
-  // 仅在树已散开时旋掌；捏合、双手祝福和握拳优先。
+  // 仅在树已散开时旋掌；捏合、比耶祝福和握拳优先。
   // 高优先级手势发生时不接收旋转输入。
-  const rotationBlocked = gesture.openness < 0.4 || fistPose || doubleOpen || photoPose;
+  const rotationBlocked = gesture.openness < 0.4 || fistPose || victoryPose || photoPose;
   if (rotationBlocked) { smoothSpin = 0; spinActive = false; }
   if (!spinActive) smoothSpin *= 0.94;
   lastPalmAngle = pa;
@@ -470,10 +500,10 @@ function updateGesture(results) {
   const mx = (p) => 1 - p.x;
   gesture.pinchX = mx(pincer.pinchPoint);
   gesture.pinchY = pincer.pinchPoint.y;
-  gesture.palmX = mx(pointer.palm.x);
+  gesture.palmX = mx(pointer.palm);
   gesture.palmY = pointer.palm.y;
 
-  // 保留单手张合的轻微缩放；双手张开只用于祝福，不再按掌距缩放。
+  // 保留单手张合的轻微缩放，不按双手掌距缩放。
   const rawScale = 0.82 + 0.36 * gesture.openness;
   smoothScale += (rawScale - smoothScale) * 0.18;
   gesture.scale = smoothScale;
@@ -485,19 +515,20 @@ function updateGesture(results) {
   if (gesture.palmPath.length > 48) gesture.palmPath.shift();
   gesture.pathActive = gesture.palmPath.length > 3;
 
-  // 固定优先级：握拳 > 双手祝福 > 捏合 > 旋掌 > 张开。
+  // 固定优先级：握拳 > 捏合 > 比耶祝福 > 旋掌 > 张开。
   gesture.mode = fistPose ? "fist"
-    : doubleOpen ? "wish"
     : photoPose ? "pinch"
+    : victoryPose ? "wish"
     : gesture.spinActive ? "spin"
     : "open";
 
   if (debugOn) {
-    const lines = libraryFrame.hands.map((hand) =>
-      `手${hand.id} ${hand.handedness} 姿态${hand.pose || "—"} 置信${hand.confidence.toFixed(2)} 捏合${hand.pinch.toFixed(2)}`
-    );
-    lines.push(`→ 模式 ${gesture.mode}  旋${gesture.spin.toFixed(2)}`);
-    lines.push(`识别: open-source-hands GestureEngine`);
+    const lines = libraryFrame.hands.map((hand, i) => {
+      const m = measurements[i];
+      return `手${hand.id} ${hand.handedness} 姿态${hand.pose || "—"} 置信${hand.confidence.toFixed(2)} 捏合比${m.pinchRatio.toFixed(2)} 伸展比${m.extensionRatio.toFixed(2)}`;
+    });
+    lines.push(`→ 模式 ${gesture.mode}  旋${gesture.spin.toFixed(2)}  捏合触发 < ${PINCH_ENTER_RATIO}`);
+    lines.push(`识别: 参考项目相对距离 + GestureEngine victory`);
     renderDebug(lines.join("\n"));
   }
 
@@ -625,7 +656,7 @@ function updateHUD() {
     open: ["张开 · 绽放", "星光散开，捏合抽取一张回忆", gesture.openness],
     pinch: ["捏合 · 随机回忆", "松开后再捏合，换一张照片", 1],
     spin: ["旋掌 · 转动", "顺 / 逆时针转动手掌，让树旋转", 0.7],
-    wish: ["双手 · 祝福", "一句只给你的心愿", 1],
+    wish: ["比耶 · 祝福", "一句只给你的心愿", 1],
   }[gesture.mode] || ["等待手势", "", 0.2];
 
   els.gestureTitle.textContent = label[0];
@@ -643,7 +674,7 @@ function updateHUD() {
 }
 
 /* ============================================================
-   六·四、双手张开 —— 随机祝福文案
+   六·四、比耶 —— 随机祝福文案
    ============================================================ */
 const WISHES = [
   ["愿你所念，皆有回响", "may it echo back"],

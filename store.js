@@ -14,7 +14,7 @@ export const gesture = {
   palmAngle: null,      // 主手掌朝向角（弧度），用于计算旋转
   pinch: false,         // 拇指+食指捏合（保持散开）
   pinchPulse: 0,        // 每次有效的新捏合递增，触发随机换图
-  wishPulse: 0,         // 每次重新双手张开递增，触发祝福
+  wishPulse: 0,         // 每次重新比耶递增，触发祝福
   fistPulse: 0,         // 握拳上升沿，收起照片 / 祝福
   wishActive: false,    // 祝福展示期间压低粒子亮度
   pinchX: 0,            // 捏合中点归一化屏幕坐标
