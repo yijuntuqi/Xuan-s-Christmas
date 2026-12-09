@@ -46,6 +46,7 @@ const els = {
   viewer: $("photo-viewer"),
   viewerCard: $("viewer-card"),
   viewerImage: $("focus-image"),
+  viewerImageNext: $("focus-image-next"),
   viewerTitle: $("viewer-title"),
   viewerDesc: $("viewer-desc"),
   viewerClose: $("viewer-close"),
@@ -777,19 +778,59 @@ function watchFistPulse() {
    ============================================================ */
 let lastPinchPulse = 0;
 let lastRandomPhotoId = null;
+let nextRandomPhoto = null;
+const viewerPreloads = new Map();
+
+function preloadViewerPhoto(rec) {
+  const src = rec.fullSrc || rec.src;
+  if (viewerPreloads.has(src)) return viewerPreloads.get(src);
+  const image = new Image();
+  image.src = src;
+  const ready = image.decode
+    ? image.decode().then(() => image)
+    : new Promise((resolve, reject) => {
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+    });
+  viewerPreloads.set(src, ready);
+  ready.catch(() => {
+    if (viewerPreloads.get(src) === ready) viewerPreloads.delete(src);
+  });
+  return ready;
+}
+
+function pickRandomPhoto(...excludedIds) {
+  const excluded = new Set(excludedIds.filter((id) => id !== null));
+  const candidates = photos.filter((photo) => !excluded.has(photo.id));
+  const pool = candidates.length ? candidates : photos;
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+}
+
+function prepareNextRandomPhoto(excludedId = lastRandomPhotoId) {
+  const rec = pickRandomPhoto(excludedId);
+  nextRandomPhoto = rec ? { rec, ready: preloadViewerPhoto(rec) } : null;
+}
+
 function showRandomPhoto() {
   if (!photos.length) {
     showToast("还没有可抽取的照片", 2400);
     return;
   }
-  const excludedId = viewerState.open ? viewerState.id : lastRandomPhotoId;
-  const candidates = photos.filter((photo) => photo.id !== excludedId);
-  const pool = candidates.length ? candidates : photos;
-  const rec = pool[Math.floor(Math.random() * pool.length)];
+  const currentId = viewerState.open ? viewerState.id : null;
+  let prepared = nextRandomPhoto;
+  if (!prepared || prepared.rec.id === currentId) {
+    const rec = pickRandomPhoto(currentId, lastRandomPhotoId);
+    prepared = rec ? { rec, ready: preloadViewerPhoto(rec) } : null;
+  }
+  nextRandomPhoto = null;
+  if (!prepared) return;
+
+  const { rec, ready } = prepared;
   lastRandomPhotoId = rec.id;
   if (wishAnimating) cancelWishQuote();
   pulsePhoto(rec.id);
-  openViewer(rec);
+  openViewer(rec, ready);
+  prepareNextRandomPhoto(rec.id);
 }
 
 function watchPinchPulse() {
@@ -800,7 +841,7 @@ function watchPinchPulse() {
 }
 
 /* ============================================================
-   七、大图查看器（每张照片不同的过渡动效）
+   七、大图查看器（首次入场 + 交叉淡化换图）
    ============================================================ */
 const VIEWER_ENTRANCES = [
   (el) => el.animate([
@@ -829,14 +870,68 @@ const VIEWER_ENTRANCES = [
   ], { duration: 980, easing: "cubic-bezier(0.22,1,0.36,1)", fill: "forwards" }),
 ];
 
-function openViewer(rec) {
+let viewerSwapVersion = 0;
+let viewerSwapAnimations = [];
+
+function cancelViewerSwap() {
+  viewerSwapAnimations.forEach((animation) => animation.cancel());
+  viewerSwapAnimations = [];
+}
+
+async function openViewer(rec, ready) {
   if (!rec) return;
   if (viewerState.open && viewerState.id === rec.id) return;
-  closeViewer(true);
+  const imageReady = ready || preloadViewerPhoto(rec);
+  const replacing = viewerState.open;
+  if (!replacing) {
+    closeViewer(true);
+  } else {
+    cancelViewerSwap();
+    viewerState.anim?.cancel?.();
+    viewerState.capAnim?.cancel?.();
+    viewerState.closeAnim?.cancel?.();
+  }
+  const version = ++viewerSwapVersion;
 
-  els.viewerImage.src = rec.fullSrc || rec.src;
+  let image;
+  try {
+    image = await imageReady;
+  } catch {
+    if (version === viewerSwapVersion) showToast("这张照片暂时无法加载，请再试一次", 2200);
+    return;
+  }
+  if (version !== viewerSwapVersion || (replacing && !viewerState.open)) return;
+
   els.viewerTitle.textContent = rec.caption || "圣诞回忆";
   els.viewerDesc.textContent = "有些光，只想与你一起收藏。";
+
+  if (replacing) {
+    const previousId = viewerState.id;
+    els.viewerImageNext.src = image.src;
+    const fadeOut = els.viewerImage.animate([
+      { opacity: 1 },
+      { opacity: 0 },
+    ], { duration: 220, easing: "ease-out", fill: "forwards" });
+    const fadeIn = els.viewerImageNext.animate([
+      { opacity: 0, transform: "scale(1.025)" },
+      { opacity: 1, transform: "scale(1)" },
+    ], { duration: 280, easing: "ease-out", fill: "forwards" });
+    viewerSwapAnimations = [fadeOut, fadeIn];
+    try {
+      await Promise.all([fadeOut.finished, fadeIn.finished]);
+    } catch {
+      return;
+    }
+    if (version !== viewerSwapVersion || !viewerState.open) return;
+    els.viewerImage.src = image.src;
+    cancelViewerSwap();
+    viewerState.id = rec.id;
+    if (previousId !== null) highlightPhoto(previousId, false);
+    highlightPhoto(rec.id, true);
+    return;
+  }
+
+  els.viewerImage.src = image.src;
   els.viewer.classList.add("is-open");
   root.classList.add("viewer-open");
 
@@ -853,6 +948,8 @@ function openViewer(rec) {
 }
 
 function closeViewer(silent = false) {
+  viewerSwapVersion++;
+  cancelViewerSwap();
   if (viewerState.open && !silent) {
     viewerState.closeAnim = els.viewerCard.animate([
       { opacity: 1, transform: "scale(1)" },
@@ -999,6 +1096,7 @@ async function loadLocalPhotos() {
       existing.add(item.url);
       added++;
     }
+    prepareNextRandomPhoto();
     if (added) setTimeout(() => showToast(`已把 ${added} 张照片挂上树 ✦`, 2600), 500);
   } catch (e) {
     console.warn("照片加载失败", e);

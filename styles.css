@@ -1311,7 +1311,7 @@ textarea:focus {
   pointer-events: none;
 }
 
-#focus-image {
+.photo-viewer__mat img {
   display: block;
   width: 100%;
   height: 100%;
@@ -1319,6 +1319,13 @@ textarea:focus {
   filter: saturate(0.94) contrast(1.02);
   user-select: none;
   -webkit-user-drag: none;
+}
+
+#focus-image-next {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .photo-viewer__sheen {
