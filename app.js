@@ -6,6 +6,30 @@ import { HandLandmarker, FilesetResolver } from "./vendor/mediapipe/vision_bundl
 import { gesture, photos, bus } from "./store.js";
 import { GestureEngine, fromMediaPipe } from "./vendor/hand-gesture-kit.js";
 import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, resetRecognition, setPreviewMode, togglePreviewMode, config as learnConfig } from "./gesture-learn.js";
+import { loadCurrentTree } from "./tree-loader.js";
+
+function showTreeLoadError(error) {
+  const experience = document.getElementById("experience");
+  const panel = document.createElement("section");
+  panel.className = "tree-load-error";
+  panel.id = "tree-load-error";
+  const title = document.createElement("h1");
+  title.textContent = "未找到这棵圣诞树";
+  const message = document.createElement("p");
+  message.textContent = error.message || "圣诞树暂时无法加载";
+  const home = document.createElement("a");
+  home.href = "/";
+  home.textContent = "返回项目首页";
+  panel.append(title, message, home);
+  experience.replaceChildren(panel);
+  document.title = "圣诞树无法加载";
+  console.error("圣诞树初始化失败", error);
+}
+
+const currentTree = await loadCurrentTree().catch((error) => {
+  showTreeLoadError(error);
+  throw error;
+});
 
 console.log("✅ app.js loaded");
 
@@ -15,6 +39,14 @@ const root = $("experience");
 const els = {
   intro: $("intro"),
   envelopeOpen: $("envelope-open"),
+  envelopeName: $("envelope-name"),
+  envelopeSeal: $("envelope-seal"),
+  brandKicker: $("brand-kicker"),
+  treeTagline: $("tree-tagline"),
+  introEyebrow: $("intro-eyebrow"),
+  letterEyebrow: $("letter-eyebrow"),
+  letterTitle: $("letter-title"),
+  letterMessage: $("letter-message"),
   letterPanel: $("letter-panel"),
   startCamera: $("start-camera"),
   startLabel: $("start-camera-label"),
@@ -65,6 +97,7 @@ const els = {
   dedicationInput: $("dedication-input"),
   dedicationCount: $("dedication-count"),
   dedicationPreviewName: $("dedication-preview-name"),
+  dedicationPreviewFoot: $("dedication-preview-foot"),
   wishQuote: $("wish-quote"),
   wishQuoteText: $("wish-quote-text"),
   wishQuoteEn: $("wish-quote-en"),
@@ -73,6 +106,31 @@ const els = {
   welcomeCard: $("welcome-card"),
   welcomeClose: $("welcome-close"),
 };
+
+function setKickerText(element, text) {
+  const textNode = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.nodeValue.trim());
+  if (textNode) textNode.nodeValue = text;
+}
+
+function applyTreeConfig(config) {
+  document.title = config.pageTitle;
+  setKickerText(els.brandKicker, `${config.brand} · ${config.year}`);
+  els.treeTagline.textContent = config.tagline;
+  els.dedicationFoot.textContent = config.dedicationFoot;
+  els.dedicationPreviewFoot.textContent = config.dedicationFoot;
+  setKickerText(els.introEyebrow, config.introEyebrow);
+  els.envelopeOpen.setAttribute("aria-label", `拆开给 ${config.brand} 的圣诞来信`);
+  els.envelopeName.textContent = config.brand;
+  els.envelopeSeal.textContent = ([...config.brand][0] || "✦").toUpperCase();
+  els.letterEyebrow.textContent = `For the one I love · ${config.brand}`;
+  els.letterTitle.textContent = config.letterTitle;
+  els.letterMessage.replaceChildren();
+  config.letterMessage.forEach((line, index) => {
+    if (index) els.letterMessage.appendChild(document.createElement("br"));
+    els.letterMessage.appendChild(document.createTextNode(line));
+  });
+}
+applyTreeConfig(currentTree.config);
 
 /* --------------------- 状态 --------------------- */
 let handLandmarker = null;
@@ -198,8 +256,8 @@ bus.on("ui:toast", ({ msg, dur }) => showToast(msg, dur));
 /* ============================================================
    一·五、题字（To: xxx）—— 编辑 / 自适应字号 / 本地保存
    ============================================================ */
-const DEDICATION_KEY = "xmas-dedication-v1";
-let dedicationText = "亲爱的";
+const DEDICATION_KEY = `xmas-dedication-v2:${currentTree.id}`;
+let dedicationText = currentTree.config.recipient;
 
 // 依据字数与中文占比计算合适的字号，保证长文本不会撑破容器或遮挡圣诞树
 function fitName(el, text) {
@@ -281,10 +339,10 @@ window.addEventListener("resize", () => {
   if (els.dedicationEditor.classList.contains("is-open")) fitName(els.dedicationPreviewName, els.dedicationInput.value);
 });
 
-// 初始化：读取本地保存的题字
+// 初始化：读取当前树在本地保存的题字
 (() => {
-  let saved = "亲爱的";
-  try { saved = localStorage.getItem(DEDICATION_KEY) ?? "亲爱的"; } catch (e) { /* 忽略 */ }
+  let saved = currentTree.config.recipient;
+  try { saved = localStorage.getItem(DEDICATION_KEY) ?? currentTree.config.recipient; } catch (e) { /* 忽略 */ }
   applyDedication(saved);
 })();
 
@@ -293,7 +351,7 @@ window.addEventListener("resize", () => {
    ============================================================ */
 async function loadHandModel() {
   const opts = (delegate) => ({
-    baseOptions: { modelAssetPath: "./hand_landmarker.task", delegate },
+    baseOptions: { modelAssetPath: "/hand_landmarker.task", delegate },
     numHands: 2,
     runningMode: "VIDEO",
     minHandDetectionConfidence: 0.55,
@@ -302,13 +360,13 @@ async function loadHandModel() {
   });
   try {
     // 本地 WASM 目录；自动探测 SIMD 支持并加载对应文件
-    const vision = await FilesetResolver.forVisionTasks("./vendor/mediapipe/wasm");
+    const vision = await FilesetResolver.forVisionTasks("/vendor/mediapipe/wasm");
     try {
       handLandmarker = await HandLandmarker.createFromOptions(vision, opts("GPU"));
     } catch (e) {
       console.warn("GPU 推理不可用，回退 CPU", e);
       // GPU 失败后需要重新获取 wasm 文件集，否则 GPU 上下文可能已污染
-      const visionCpu = await FilesetResolver.forVisionTasks("./vendor/mediapipe/wasm");
+      const visionCpu = await FilesetResolver.forVisionTasks("/vendor/mediapipe/wasm");
       handLandmarker = await HandLandmarker.createFromOptions(visionCpu, opts("CPU"));
     }
     modelOk = true;
@@ -677,30 +735,7 @@ function updateHUD() {
 /* ============================================================
    六·四、比耶 —— 随机祝福文案
    ============================================================ */
-const WISHES = [
-  ["愿你所念，皆有回响", "may it echo back"],
-  ["山高水长，后会有期", "until we meet again"],
-  ["愿你被这世界温柔以待", "be gentle with you"],
-  ["所爱隔山海，山海皆可平", "love can move mountains"],
-  ["万物皆有裂痕，那是光照进来的地方", "the light gets in"],
-  ["且将新火试新茶，诗酒趁年华", "while we still can"],
-  ["愿你的孤独，都有星光作伴", "stars keep you company"],
-  ["慢慢来，好戏都在烟火里", "good things take time"],
-  ["你奔赴山海，我守着星光", "i keep the lights"],
-  ["人间值得，你也值得", "you are worth it too"],
-  ["愿风雪之后，皆是坦途", "smooth roads ahead"],
-  ["把日子过成诗，把心事酿成酒", "live it like a poem"],
-  ["星河滚烫，你是人间理想", "you are the ideal"],
-  ["愿你历尽千帆，归来仍是少年", "stay young at heart"],
-  ["所有相遇，都是久别重逢", "a long awaited reunion"],
-  ["心有猛虎，细嗅蔷薇", "in the quiet, strength"],
-  ["愿你手中有光，眼里有海", "light in hand, sea in eyes"],
-  ["岁月悠长，星光为伴", "spanned by starlight"],
-  ["若你决定灿烂，山无遮海无拦", "go, and be brilliant"],
-  ["此去经年，愿你平安喜乐", "peace be with you"],
-  ["新的一年，也要一直在我身边", "stay with me, always"],
-  ["往后的每一天，都想和你一起度过", "every day with you"],
-];
+const WISHES = currentTree.config.wishes.map(({ zh, en }) => [zh, en]);
 
 let wishFadeTimer = null;
 let wishRemoveTimer = null;
@@ -1087,23 +1122,17 @@ els.textAdd.addEventListener("click", () => {
    ============================================================ */
 function hideIntro() { els.intro.classList.add("is-leaving"); }
 
-// 自动加载构建时生成的照片清单，缩略图上树，放大时使用原图。
+// 复用初始化时加载的当前树照片清单，缩略图上树，放大时使用原图。
 let localPhotosLoaded = false;
 async function loadLocalPhotos() {
   if (localPhotosLoaded) return;
   localPhotosLoaded = true;
   try {
-    const res = await fetch("./photos/manifest.json");
-    if (!res.ok) throw new Error(`照片清单加载失败：HTTP ${res.status}`);
-    const data = await res.json();
-    const list = Array.isArray(data.photos) ? data.photos : [];
-    if (!list.length) return;
     const existing = new Set(photos.map(p => p.src));
     let added = 0;
-    for (const item of list) {
-      if (!item.url || existing.has(item.url)) continue;
-      const caption = item.name || `回忆 ${String(added + 1).padStart(2, "0")}`;
-      addPhoto(item.url, caption, item.fullUrl);
+    for (const item of currentTree.photos) {
+      if (existing.has(item.url)) continue;
+      addPhoto(item.url, item.name || `回忆 ${String(added + 1).padStart(2, "0")}`, item.fullUrl);
       existing.add(item.url);
       added++;
     }
@@ -1116,7 +1145,7 @@ async function loadLocalPhotos() {
 }
 
 /* ---- 首次进入引导卡：让新用户一眼学会核心手势 + 找到净屏观赏入口 ---- */
-const WELCOME_SEEN_KEY = "xmas-welcome-seen-v1";
+const WELCOME_SEEN_KEY = `xmas-welcome-seen-v2:${currentTree.id}`;
 let welcomeTimer = null;
 function showWelcomeOnce() {
   let seen = false;

@@ -591,8 +591,8 @@ export function bootScene() {
   buildGroundRings();
   buildTopHeart();
 
-  // 照片由 app.js 在启动时从静态 manifest.json 加载。
-  // 若调用方已提前 addPhoto（如 localStorage 恢复），则正常创建其 3D 对象。
+  // 照片由 app.js 从当前树的静态 manifest 加载。
+  // 若调用方已提前 addPhoto，则正常创建其 3D 对象。
   photos.forEach(createPhotoObject);
 
   window.addEventListener("resize", () => {

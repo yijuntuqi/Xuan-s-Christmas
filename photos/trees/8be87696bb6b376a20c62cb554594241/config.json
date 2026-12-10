@@ -1,0 +1,38 @@
+{
+  "pageTitle": "A Christmas Wish · 圣诞的心愿",
+  "brand": "XUAN",
+  "year": 2026,
+  "recipient": "宝纸",
+  "tagline": "愿这一树星光，落进你的掌心",
+  "introEyebrow": "A letter for XUAN",
+  "letterTitle": "圣诞快乐，宝纸",
+  "letterMessage": [
+    "愿这一树星光，落进你的掌心。",
+    "让我们把这一年的回忆，一颗一颗挂上圣诞树。"
+  ],
+  "dedicationFoot": "Merry Christmas · 2026",
+  "wishes": [
+    { "zh": "愿你所念，皆有回响", "en": "may it echo back" },
+    { "zh": "山高水长，后会有期", "en": "until we meet again" },
+    { "zh": "愿你被这世界温柔以待", "en": "be gentle with you" },
+    { "zh": "所爱隔山海，山海皆可平", "en": "love can move mountains" },
+    { "zh": "万物皆有裂痕，那是光照进来的地方", "en": "the light gets in" },
+    { "zh": "且将新火试新茶，诗酒趁年华", "en": "while we still can" },
+    { "zh": "愿你的孤独，都有星光作伴", "en": "stars keep you company" },
+    { "zh": "慢慢来，好戏都在烟火里", "en": "good things take time" },
+    { "zh": "你奔赴山海，我守着星光", "en": "i keep the lights" },
+    { "zh": "人间值得，你也值得", "en": "you are worth it too" },
+    { "zh": "愿风雪之后，皆是坦途", "en": "smooth roads ahead" },
+    { "zh": "把日子过成诗，把心事酿成酒", "en": "live it like a poem" },
+    { "zh": "星河滚烫，你是人间理想", "en": "you are the ideal" },
+    { "zh": "愿你历尽千帆，归来仍是少年", "en": "stay young at heart" },
+    { "zh": "所有相遇，都是久别重逢", "en": "a long awaited reunion" },
+    { "zh": "心有猛虎，细嗅蔷薇", "en": "in the quiet, strength" },
+    { "zh": "愿你手中有光，眼里有海", "en": "light in hand, sea in eyes" },
+    { "zh": "岁月悠长，星光为伴", "en": "spanned by starlight" },
+    { "zh": "若你决定灿烂，山无遮海无拦", "en": "go, and be brilliant" },
+    { "zh": "此去经年，愿你平安喜乐", "en": "peace be with you" },
+    { "zh": "新的一年，也要一直在我身边", "en": "stay with me, always" },
+    { "zh": "往后的每一天，都想和你一起度过", "en": "every day with you" }
+  ]
+}
